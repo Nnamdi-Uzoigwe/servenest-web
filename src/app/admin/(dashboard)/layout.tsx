@@ -2,17 +2,23 @@ import { AccountMenu } from "@/components/shell/AccountMenu";
 import { MobileNav } from "@/components/shell/MobileNav";
 import { NavLinks } from "@/components/shell/NavLinks";
 import { Wordmark } from "@/components/shell/Wordmark";
+import { getBookingStats } from "@/lib/bookings";
 import { requireUser } from "@/lib/session";
 import { getTechnicianStats } from "@/lib/technicians";
 
 export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
-  // The badge is a nice to have, so a failed request just hides it
-  const [user, pending] = await Promise.all([
+  // The badges are a nice to have, so a failed request just hides them
+  const [user, technicians, bookings] = await Promise.all([
     requireUser(),
     getTechnicianStats()
       .then((stats) => stats.pending)
       .catch(() => 0),
+    getBookingStats()
+      .then((stats) => stats.pending_review)
+      .catch(() => 0),
   ]);
+
+  const badges = { technicians, bookings };
 
   return (
     <div className="min-h-dvh bg-white lg:pl-64">
@@ -27,7 +33,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
         <Wordmark />
 
         <div className="mt-10">
-          <NavLinks pendingCount={pending} />
+          <NavLinks badges={badges} />
         </div>
 
         <p className="mt-auto text-xs text-champagne/60">
@@ -37,7 +43,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
 
       <header className="sticky top-0 z-20 flex h-16 items-center justify-between border-b border-line bg-white/90 px-4 backdrop-blur sm:px-8">
         <div className="flex items-center gap-2">
-          <MobileNav pendingCount={pending} />
+          <MobileNav badges={badges} />
           <span className="text-lg font-bold text-ink lg:hidden">ServeNest</span>
         </div>
 

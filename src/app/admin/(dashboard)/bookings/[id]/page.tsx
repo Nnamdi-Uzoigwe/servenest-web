@@ -1,0 +1,208 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { ChevronLeft } from "lucide-react";
+import type { ReactNode } from "react";
+import { BookingActions } from "@/app/admin/(dashboard)/bookings/[id]/BookingActions";
+import { BookingHistory } from "@/app/admin/(dashboard)/bookings/[id]/BookingHistory";
+import {
+  DocumentGallery,
+  type GalleryDocument,
+} from "@/app/admin/(dashboard)/technicians/[id]/DocumentGallery";
+import { BookingStatusChip } from "@/components/bookings/BookingStatusChip";
+import { Notice } from "@/components/ui/Notice";
+import { UserAvatar } from "@/components/ui/UserAvatar";
+import { ApiError } from "@/lib/api";
+import { messageFor } from "@/lib/api-errors";
+import { getAdminBooking } from "@/lib/bookings";
+import { formatDateTime } from "@/lib/format";
+import { addDays, formatDateLong, lagosToday, windowLabel } from "@/lib/lagos-time";
+import { formatDuration, formatNaira } from "@/lib/money";
+import { requireUser } from "@/lib/session";
+
+export const metadata: Metadata = { title: "Booking" };
+
+async function load(idOrRef: string) {
+  try {
+    return { booking: await getAdminBooking(idOrRef) } as const;
+  } catch (err) {
+    if (err instanceof ApiError && (err.status === 404 || err.status === 400)) notFound();
+    return { error: messageFor(err) } as const;
+  }
+}
+
+function Row({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="grid gap-1 border-t border-line py-4 first:border-t-0 first:pt-0 sm:grid-cols-[11rem_1fr] sm:gap-4">
+      <dt className="text-sm text-muted">{label}</dt>
+      <dd className="text-body">{children}</dd>
+    </div>
+  );
+}
+
+export default async function BookingPage({ params }: { params: Promise<{ id: string }> }) {
+  await requireUser();
+  const { id } = await params;
+
+  const result = await load(id);
+
+  if ("error" in result) {
+    return (
+      <div className="space-y-4">
+        <Notice>{result.error}</Notice>
+        <Link href="/admin/bookings" className="text-sm font-medium text-ink underline underline-offset-4">
+          Back to bookings
+        </Link>
+      </div>
+    );
+  }
+
+  const { booking } = result;
+
+  const photos: GalleryDocument[] = booking.photos.map((photo, i) => ({
+    id: photo.publicId,
+    url: photo.url,
+    label: `Photo ${i + 1}`,
+    name: `Photo ${i + 1} of the problem`,
+    uploaded: formatDateTime(booking.createdAt),
+  }));
+
+  const reason =
+    booking.status === "rejected"
+      ? booking.rejectionReason
+      : booking.status === "cancelled"
+        ? booking.cancellation?.reason
+        : undefined;
+
+  const reasonBy =
+    booking.status === "cancelled" && booking.cancellation
+      ? booking.cancellation.by === "customer"
+        ? "the customer"
+        : "staff"
+      : undefined;
+
+  const today = lagosToday();
+  const { address, customer, serviceSnapshot: service } = booking;
+
+  return (
+    <div className="space-y-8">
+      <div>
+        <Link
+          href="/admin/bookings"
+          className="inline-flex items-center gap-1 text-sm text-muted hover:text-ink"
+        >
+          <ChevronLeft className="size-4" aria-hidden />
+          Bookings
+        </Link>
+
+        <div className="mt-4 flex flex-wrap items-center gap-3">
+          <h1 className="text-3xl font-bold tracking-tight text-ink">{booking.reference}</h1>
+          <BookingStatusChip status={booking.status} />
+        </div>
+        <p className="mt-1 text-muted">
+          {service.name}, requested {formatDateTime(booking.createdAt)}
+        </p>
+      </div>
+
+      <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_22rem]">
+        <div className="space-y-10">
+          <section aria-labelledby="problem-title" className="border-t border-line pt-6">
+            <h2 id="problem-title" className="text-xl font-semibold text-ink">
+              The problem
+            </h2>
+            <p className="mt-3 max-w-2xl whitespace-pre-wrap text-body">{booking.description}</p>
+
+            {photos.length > 0 ? (
+              <div className="mt-5">
+                <DocumentGallery documents={photos} />
+              </div>
+            ) : (
+              <p className="mt-3 text-sm text-subtle">The customer did not add photos.</p>
+            )}
+          </section>
+
+          <section aria-labelledby="job-title" className="border-t border-line pt-6">
+            <h2 id="job-title" className="text-xl font-semibold text-ink">
+              The job
+            </h2>
+
+            <dl className="mt-4">
+              <Row label="Service">
+                {service.name}
+                <span className="block text-sm text-muted">{service.categoryName}</span>
+              </Row>
+              <Row label="When">
+                {formatDateLong(booking.preferredDate)}
+                <span className="block text-sm text-muted">
+                  {windowLabel(booking.preferredWindow)} window
+                </span>
+              </Row>
+              <Row label="Where">
+                {address.street}
+                {address.landmark ? (
+                  <span className="block text-sm text-muted">{address.landmark}</span>
+                ) : null}
+                <span className="block text-sm text-muted">
+                  {address.city}, {address.state}
+                  {address.label ? ` (${address.label})` : ""}
+                </span>
+              </Row>
+              <Row label="Contact phone">
+                <a href={`tel:${booking.contactPhone}`} className="text-ink underline underline-offset-4">
+                  {booking.contactPhone}
+                </a>
+              </Row>
+              <Row label="Starting price">
+                {formatNaira(service.startingPrice)}
+                <span className="block text-sm text-muted">
+                  About {formatDuration(service.estimatedDurationMinutes)}. The final price is set in the quote.
+                </span>
+              </Row>
+            </dl>
+          </section>
+
+          <section aria-labelledby="customer-title" className="border-t border-line pt-6">
+            <h2 id="customer-title" className="text-xl font-semibold text-ink">
+              Customer
+            </h2>
+
+            <div className="mt-4 flex items-center gap-4">
+              <UserAvatar name={customer.fullName} url={customer.avatar?.url} size={56} />
+              <div>
+                <p className="font-semibold text-ink">{customer.fullName}</p>
+                <p className="text-sm text-muted">{customer.email}</p>
+                {customer.phone ? <p className="text-sm text-muted">{customer.phone}</p> : null}
+                {customer.status === "suspended" ? (
+                  <p className="mt-1 text-sm text-danger">This account is suspended.</p>
+                ) : null}
+              </div>
+            </div>
+          </section>
+
+          <section aria-labelledby="history-title" className="border-t border-line pt-6">
+            <h2 id="history-title" className="text-xl font-semibold text-ink">
+              History
+            </h2>
+            <div className="mt-4">
+              <BookingHistory events={booking.statusHistory} />
+            </div>
+          </section>
+        </div>
+
+        <aside className="lg:sticky lg:top-24 lg:self-start">
+          <BookingActions
+            reference={booking.reference}
+            customerName={customer.fullName}
+            status={booking.status}
+            reason={reason}
+            reasonBy={reasonBy}
+            currentDate={booking.preferredDate}
+            currentWindow={booking.preferredWindow}
+            minDate={today}
+            maxDate={addDays(today, 60)}
+          />
+        </aside>
+      </div>
+    </div>
+  );
+}

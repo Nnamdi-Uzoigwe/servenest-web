@@ -3,22 +3,22 @@
 import clsx from "clsx";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { NAV_ITEMS } from "@/components/shell/nav";
+import { NAV_ITEMS, type NavBadges } from "@/components/shell/nav";
 
 interface NavLinksProps {
-  pendingCount: number;
+  badges: NavBadges;
   // Lets the phone drawer close itself when a link is chosen
   onNavigate?: () => void;
 }
 
-export function NavLinks({ pendingCount, onNavigate }: NavLinksProps) {
+export function NavLinks({ badges, onNavigate }: NavLinksProps) {
   const pathname = usePathname();
 
   return (
     <nav aria-label="Main" className="space-y-1">
-      {NAV_ITEMS.map(({ href, label, icon: Icon, exact }) => {
+      {NAV_ITEMS.map(({ href, label, icon: Icon, exact, badge }) => {
         const active = exact ? pathname === href : pathname === href || pathname.startsWith(`${href}/`);
-        const badge = href === "/admin/technicians" ? pendingCount : 0;
+        const count = badge ? (badges[badge] ?? 0) : 0;
 
         return (
           <Link
@@ -35,15 +35,15 @@ export function NavLinks({ pendingCount, onNavigate }: NavLinksProps) {
           >
             <Icon className="size-5 shrink-0" aria-hidden />
             <span className="flex-1">{label}</span>
-            {badge > 0 ? (
+            {count > 0 ? (
               <span
-                aria-label={`${badge} pending`}
+                aria-label={`${count} waiting`}
                 className={clsx(
                   "rounded-full px-2 py-0.5 text-xs font-semibold",
                   active ? "bg-ink text-champagne" : "bg-champagne text-ink"
                 )}
               >
-                {badge}
+                {count}
               </span>
             ) : null}
           </Link>

@@ -126,3 +126,133 @@ export interface AuditLogList {
   items: AuditLogItem[];
   pagination: Pagination;
 }
+
+export type IconKey =
+  | "plumbing"
+  | "electrical"
+  | "ac"
+  | "cleaning"
+  | "generator"
+  | "painting"
+  | "appliance"
+  | "carpentry"
+  | "pest"
+  | "maintenance"
+  | "other";
+
+export interface CatalogImage {
+  url: string;
+  publicId: string;
+}
+
+export interface AdminCategory {
+  _id: string;
+  name: string;
+  slug: string;
+  description: string;
+  iconKey: IconKey;
+  image?: CatalogImage;
+  isActive: boolean;
+  sortOrder: number;
+  // Only on the list endpoint
+  serviceCount?: number;
+  activeServiceCount?: number;
+}
+
+export interface ServiceCategoryRef {
+  _id: string;
+  name: string;
+  slug: string;
+  iconKey: IconKey;
+  isActive: boolean;
+}
+
+export interface AdminService {
+  _id: string;
+  category: ServiceCategoryRef;
+  name: string;
+  slug: string;
+  description: string;
+  image?: CatalogImage;
+  // Whole kobo, so 850000 means 8,500 naira
+  startingPrice: number;
+  pricingNote: string;
+  estimatedDurationMinutes: number;
+  isActive: boolean;
+  isAvailable: boolean;
+  isFeatured: boolean;
+}
+
+export interface AdminServiceList {
+  items: AdminService[];
+  pagination: Pagination;
+}
+
+export type BookingStatus =
+  | "pending_review"
+  | "awaiting_quotation"
+  | "quote_sent"
+  | "awaiting_payment"
+  | "confirmed"
+  | "assigned"
+  | "ongoing"
+  | "completed"
+  | "cancelled"
+  | "rejected";
+
+export type BookingWindow = "morning" | "afternoon" | "evening";
+
+export interface BookingCustomer {
+  _id: string;
+  fullName: string;
+  email: string;
+  phone?: string;
+  avatar?: { url: string; publicId: string };
+  isEmailVerified?: boolean;
+  status?: "active" | "suspended";
+  createdAt?: string;
+}
+
+export interface AdminBookingListItem {
+  _id: string;
+  reference: string;
+  customer: BookingCustomer;
+  serviceSnapshot: {
+    name: string;
+    categoryName: string;
+    // Whole kobo
+    startingPrice: number;
+    estimatedDurationMinutes: number;
+  };
+  description: string;
+  photos: { url: string; publicId: string }[];
+  address: { label: string; street: string; landmark: string; city: string; state: string };
+  contactPhone: string;
+  // YYYY-MM-DD in Nigerian time
+  preferredDate: string;
+  preferredWindow: BookingWindow;
+  status: BookingStatus;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface BookingHistoryEvent {
+  status: BookingStatus;
+  at: string;
+  note?: string;
+  by?: { _id: string; fullName: string; role: string } | null;
+  byRole?: string;
+}
+
+export interface AdminBookingDetail extends AdminBookingListItem {
+  statusHistory: BookingHistoryEvent[];
+  rejectionReason?: string;
+  cancellation?: { by: "customer" | "admin"; reason?: string; at: string };
+}
+
+export interface AdminBookingList {
+  items: AdminBookingListItem[];
+  pagination: Pagination;
+}
+
+export type BookingStats = Record<BookingStatus, number> & { total: number };

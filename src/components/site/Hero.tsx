@@ -3,6 +3,7 @@ import { JobTrack } from "@/components/site/JobTrack";
 import { WelcomeMock } from "@/components/site/WelcomeMock";
 import { buttonClasses } from "@/components/ui/Button";
 import { X_URL } from "@/lib/site";
+import Image from "next/image";
 
 export function Hero() {
   return (
@@ -43,11 +44,17 @@ export function Hero() {
 
           <div className="flex justify-center lg:justify-end">
             <PhoneFrame
-              file="welcome.png"
+              file="welcome.jpeg"
               alt="The ServeNest welcome screen, where people choose to book a service or join as a technician"
               priority
               fallback={<WelcomeMock />}
             />
+            {/* <Image
+                src="/screens/welcome.png"
+                alt="welcome screen"
+                width={300}
+                height={300}
+            /> */}
           </div>
         </div>
 

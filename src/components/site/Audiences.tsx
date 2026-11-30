@@ -52,7 +52,7 @@ export function Audiences() {
         ]}
         media={
           <PhoneFrame
-            file="customer-intro.png"
+            file="customer-intro.jpeg"
             alt="The ServeNest customer introduction, with progress lines across the top"
           />
         }

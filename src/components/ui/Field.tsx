@@ -6,11 +6,22 @@ interface FieldProps extends InputHTMLAttributes<HTMLInputElement> {
   name: string;
   error?: string;
   hint?: string;
-  // Something inside the right edge of the input, for example a show password button
+  // Sits inside the left edge, for example a currency sign
+  leading?: ReactNode;
+  // Sits inside the right edge, for example a unit or a show password button
   trailing?: ReactNode;
 }
 
-export function Field({ label, name, error, hint, trailing, className, ...props }: FieldProps) {
+export function Field({
+  label,
+  name,
+  error,
+  hint,
+  leading,
+  trailing,
+  className,
+  ...props
+}: FieldProps) {
   const describedBy = error ? `${name}-error` : hint ? `${name}-hint` : undefined;
 
   return (
@@ -20,6 +31,12 @@ export function Field({ label, name, error, hint, trailing, className, ...props 
       </label>
 
       <div className="relative">
+        {leading ? (
+          <span className="pointer-events-none absolute inset-y-0 left-4 flex items-center text-muted">
+            {leading}
+          </span>
+        ) : null}
+
         <input
           {...props}
           id={name}
@@ -27,12 +44,14 @@ export function Field({ label, name, error, hint, trailing, className, ...props 
           aria-invalid={error ? true : undefined}
           aria-describedby={describedBy}
           className={clsx(
-            "h-12 w-full rounded-control border-2 bg-field px-4 text-base text-body outline-none placeholder:text-subtle focus:bg-white",
+            "h-12 w-full rounded-control border-2 bg-field px-4 text-base text-body outline-none placeholder:text-subtle focus:bg-white disabled:opacity-60",
             error ? "border-danger" : "border-transparent focus:border-ink",
+            leading && "pl-10",
             trailing && "pr-12",
             className
           )}
         />
+
         {trailing ? (
           <div className="absolute inset-y-0 right-0 flex items-center pr-3">{trailing}</div>
         ) : null}

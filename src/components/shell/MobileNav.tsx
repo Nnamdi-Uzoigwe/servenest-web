@@ -3,9 +3,10 @@
 import { useEffect, useState } from "react";
 import { Menu, X } from "lucide-react";
 import { NavLinks } from "@/components/shell/NavLinks";
+import type { NavBadges } from "@/components/shell/nav";
 import { Wordmark } from "@/components/shell/Wordmark";
 
-export function MobileNav({ pendingCount }: { pendingCount: number }) {
+export function MobileNav({ badges }: { badges: NavBadges }) {
   const [open, setOpen] = useState(false);
 
   // Escape closes the drawer, and the page behind it stops scrolling while it is open
@@ -58,7 +59,7 @@ export function MobileNav({ pendingCount }: { pendingCount: number }) {
               </button>
             </div>
 
-            <NavLinks pendingCount={pendingCount} onNavigate={() => setOpen(false)} />
+            <NavLinks badges={badges} onNavigate={() => setOpen(false)} />
           </div>
         </div>
       ) : null}
