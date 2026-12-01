@@ -256,3 +256,43 @@ export interface AdminBookingList {
 }
 
 export type BookingStats = Record<BookingStatus, number> & { total: number };
+
+export type QuoteStatus = "sent" | "accepted" | "declined" | "expired" | "withdrawn";
+
+export interface QuoteItem {
+  label: string;
+  quantity: number;
+  // Whole kobo
+  unitPrice: number;
+  amount: number;
+}
+
+export interface QuotePerson {
+  _id: string;
+  fullName: string;
+  role: string;
+}
+
+export interface AdminQuote {
+  _id: string;
+  bookingReference: string;
+  version: number;
+  items: QuoteItem[];
+  subtotal: number;
+  discount: number;
+  total: number;
+  notes: string;
+  // YYYY-MM-DD in Nigerian time, valid through the end of that day
+  validUntil: string;
+  status: QuoteStatus;
+  // True when it ran out but has not been closed yet
+  isExpired: boolean;
+  createdBy?: QuotePerson | null;
+  createdByRole: string;
+  respondedAt?: string;
+  declineReason?: string;
+  // Internal, never shown to the customer
+  withdrawnReason?: string;
+  withdrawnBy?: QuotePerson | null;
+  createdAt: string;
+}

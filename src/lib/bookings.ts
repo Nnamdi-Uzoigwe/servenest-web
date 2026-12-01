@@ -3,6 +3,7 @@ import { api } from "@/lib/api";
 import type {
   AdminBookingDetail,
   AdminBookingList,
+  AdminQuote,
   BookingStats,
   BookingStatus,
 } from "@/lib/types";
@@ -37,4 +38,9 @@ export function listAdminBookings(query: BookingQuery = {}) {
 // Accepts the readable reference (SN-000123) or the database id
 export function getAdminBooking(idOrRef: string) {
   return api<AdminBookingDetail>(`/admin/bookings/${encodeURIComponent(idOrRef)}`);
+}
+
+// Newest version first
+export function listBookingQuotes(idOrRef: string) {
+  return api<AdminQuote[]>(`/admin/bookings/${encodeURIComponent(idOrRef)}/quotes`);
 }

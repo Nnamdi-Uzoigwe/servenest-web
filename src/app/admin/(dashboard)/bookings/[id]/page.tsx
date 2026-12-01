@@ -5,6 +5,8 @@ import { ChevronLeft } from "lucide-react";
 import type { ReactNode } from "react";
 import { BookingActions } from "@/app/admin/(dashboard)/bookings/[id]/BookingActions";
 import { BookingHistory } from "@/app/admin/(dashboard)/bookings/[id]/BookingHistory";
+import type { QuotePrefill } from "@/app/admin/(dashboard)/bookings/[id]/QuoteBuilder";
+import { QuotesSection } from "@/app/admin/(dashboard)/bookings/[id]/QuotesSection";
 import {
   DocumentGallery,
   type GalleryDocument,
@@ -14,17 +16,22 @@ import { Notice } from "@/components/ui/Notice";
 import { UserAvatar } from "@/components/ui/UserAvatar";
 import { ApiError } from "@/lib/api";
 import { messageFor } from "@/lib/api-errors";
-import { getAdminBooking } from "@/lib/bookings";
+import { getAdminBooking, listBookingQuotes } from "@/lib/bookings";
 import { formatDateTime } from "@/lib/format";
 import { addDays, formatDateLong, lagosToday, windowLabel } from "@/lib/lagos-time";
-import { formatDuration, formatNaira } from "@/lib/money";
+import { formatDuration, formatNaira, koboToInput } from "@/lib/money";
 import { requireUser } from "@/lib/session";
 
 export const metadata: Metadata = { title: "Booking" };
 
 async function load(idOrRef: string) {
   try {
-    return { booking: await getAdminBooking(idOrRef) } as const;
+    const [booking, quotes] = await Promise.all([
+      getAdminBooking(idOrRef),
+      // The quotes are important, but if they fail the rest of the page still works
+      listBookingQuotes(idOrRef).catch(() => null),
+    ]);
+    return { booking, quotes } as const;
   } catch (err) {
     if (err instanceof ApiError && (err.status === 404 || err.status === 400)) notFound();
     return { error: messageFor(err) } as const;
@@ -57,7 +64,8 @@ export default async function BookingPage({ params }: { params: Promise<{ id: st
     );
   }
 
-  const { booking } = result;
+  const { booking, quotes } = result;
+  const { address, customer, serviceSnapshot: service } = booking;
 
   const photos: GalleryDocument[] = booking.photos.map((photo, i) => ({
     id: photo.publicId,
@@ -81,8 +89,27 @@ export default async function BookingPage({ params }: { params: Promise<{ id: st
         : "staff"
       : undefined;
 
+  // A first quote starts from the service. A revised one starts from the previous version.
+  const latest = quotes?.[0];
+  const quotePrefill: QuotePrefill = latest
+    ? {
+        items: latest.items.map((item) => ({
+          label: item.label,
+          quantity: String(item.quantity),
+          price: koboToInput(item.unitPrice),
+        })),
+        discount: latest.discount > 0 ? koboToInput(latest.discount) : "",
+        notes: latest.notes,
+        validDays: 3,
+      }
+    : {
+        items: [{ label: service.name, quantity: "1", price: koboToInput(service.startingPrice) }],
+        discount: "",
+        notes: "",
+        validDays: 3,
+      };
+
   const today = lagosToday();
-  const { address, customer, serviceSnapshot: service } = booking;
 
   return (
     <div className="space-y-8">
@@ -161,6 +188,20 @@ export default async function BookingPage({ params }: { params: Promise<{ id: st
             </dl>
           </section>
 
+          <section aria-labelledby="quotes-title" className="border-t border-line pt-6">
+            <h2 id="quotes-title" className="text-xl font-semibold text-ink">
+              Quotes
+            </h2>
+
+            {quotes ? (
+              <QuotesSection quotes={quotes} />
+            ) : (
+              <div className="mt-4">
+                <Notice>The quotes could not be loaded. Refresh the page to try again.</Notice>
+              </div>
+            )}
+          </section>
+
           <section aria-labelledby="customer-title" className="border-t border-line pt-6">
             <h2 id="customer-title" className="text-xl font-semibold text-ink">
               Customer
@@ -192,7 +233,6 @@ export default async function BookingPage({ params }: { params: Promise<{ id: st
         <aside className="lg:sticky lg:top-24 lg:self-start">
           <BookingActions
             reference={booking.reference}
-            customerName={customer.fullName}
             status={booking.status}
             reason={reason}
             reasonBy={reasonBy}
@@ -200,6 +240,8 @@ export default async function BookingPage({ params }: { params: Promise<{ id: st
             currentWindow={booking.preferredWindow}
             minDate={today}
             maxDate={addDays(today, 60)}
+            quotePrefill={quotePrefill}
+            quoteBasedOnVersion={latest?.version}
           />
         </aside>
       </div>
