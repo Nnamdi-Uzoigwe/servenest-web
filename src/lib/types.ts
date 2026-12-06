@@ -66,6 +66,7 @@ export interface TechnicianListItem {
   specializations: string[];
   workingLocations: WorkingLocation[];
   documents: TechnicianDocument[];
+  references?: TechnicianReference[];
   approvalStatus: TechnicianApprovalStatus;
   createdAt: string;
   updatedAt: string;
@@ -106,6 +107,8 @@ export interface TechnicianDetail extends TechnicianListItem {
   isAvailable: boolean;
   rejectionReason?: string;
   suspensionReason?: string;
+  rejectionReasons?: RejectionCode[];
+  verification?: TechnicianVerification;
   reviewedBy?: { _id: string; fullName: string; email: string };
   reviewedAt?: string;
   ratingAverage: number;
@@ -118,7 +121,16 @@ export interface AuditLogItem {
   action: string;
   actor?: { _id: string; fullName: string; email: string; role: string } | null;
   actorRole: string;
-  metadata?: { from?: string; to?: string; reason?: string };
+    metadata?: {
+    from?: string;
+    to?: string;
+    reason?: string;
+    note?: string;
+    reasons?: string[];
+    referenceName?: string;
+    outcome?: string;
+    referencesVouched?: number;
+  };
   createdAt: string;
 }
 
@@ -295,4 +307,43 @@ export interface AdminQuote {
   withdrawnReason?: string;
   withdrawnBy?: QuotePerson | null;
   createdAt: string;
+}
+
+
+export type ReferenceOutcome = "pending" | "vouched" | "unreachable" | "declined";
+
+export type ReferenceRelationship =
+  | "previous_employer"
+  | "colleague"
+  | "past_customer"
+  | "community_leader"
+  | "relative"
+  | "other";
+
+export type RejectionCode =
+  | "id_missing"
+  | "id_unclear"
+  | "id_mismatch"
+  | "certificate_needed"
+  | "details_incomplete"
+  | "references_needed"
+  | "reference_unreachable"
+  | "other";
+
+export interface TechnicianReference {
+  _id: string;
+  name: string;
+  // Masked for dispatchers, in full for administrators
+  phone: string;
+  relationship: ReferenceRelationship;
+  outcome: ReferenceOutcome;
+  // Internal notes from staff
+  note?: string;
+  checkedBy?: { _id: string; fullName: string } | null;
+  checkedAt?: string;
+}
+
+export interface TechnicianVerification {
+  idReviewed?: boolean;
+  verifiedAt?: string;
 }

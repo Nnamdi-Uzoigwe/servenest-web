@@ -3,24 +3,22 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ChevronLeft } from "lucide-react";
 import type { ReactNode } from "react";
-import { Notice } from "@/components/ui/Notice";
-import { StatusChip } from "@/components/ui/StatusChip";
-import { UserAvatar } from "@/components/ui/UserAvatar";
-import { ApiError } from "@/lib/api";
-import { messageFor } from "@/lib/api-errors";
-import {
-  DOCUMENT_LABELS,
-  formatDateTime,
-  summarizeAvailability,
-} from "@/lib/format";
-import { requireUser } from "@/lib/session";
-import { getTechnician, getTechnicianHistory } from "@/lib/technicians";
 import { DecisionPanel } from "@/app/admin/(dashboard)/technicians/[id]/DecisionPanel";
 import {
   DocumentGallery,
   type GalleryDocument,
 } from "@/app/admin/(dashboard)/technicians/[id]/DocumentGallery";
 import { History } from "@/app/admin/(dashboard)/technicians/[id]/History";
+import { ReferencesSection } from "@/app/admin/(dashboard)/technicians/[id]/ReferencesSection";
+import { Notice } from "@/components/ui/Notice";
+import { StatusChip } from "@/components/ui/StatusChip";
+import { UserAvatar } from "@/components/ui/UserAvatar";
+import { ApiError } from "@/lib/api";
+import { messageFor } from "@/lib/api-errors";
+import { DOCUMENT_LABELS, formatDateTime, summarizeAvailability } from "@/lib/format";
+import { requireUser } from "@/lib/session";
+import { getTechnician, getTechnicianHistory } from "@/lib/technicians";
+import { MIN_REFERENCES } from "@/lib/trust";
 
 export const metadata: Metadata = { title: "Technician review" };
 
@@ -84,6 +82,11 @@ export default async function TechnicianReviewPage({
   const { tech, history } = result;
   const hasId = tech.documents.some((doc) => doc.type === "id_card");
 
+  // Technicians created before the trust step have no references field at all
+  const references = tech.references ?? [];
+  const vouchedNames = references.filter((r) => r.outcome === "vouched").map((r) => r.name);
+  const reviewing = tech.approvalStatus === "pending" || tech.approvalStatus === "rejected";
+
   // The ID first, since checking it is the main part of a review
   const documents: GalleryDocument[] = [...tech.documents]
     .sort((a, b) => Number(b.type === "id_card") - Number(a.type === "id_card"))
@@ -107,6 +110,15 @@ export default async function TechnicianReviewPage({
       ? `Last decision by ${tech.reviewedBy.fullName}${
           tech.reviewedAt ? `, ${formatDateTime(tech.reviewedAt)}` : ""
         }`
+      : undefined;
+
+  const checkedLine =
+    tech.approvalStatus === "approved"
+      ? tech.verification?.idReviewed
+        ? `ID reviewed${tech.reviewedBy ? ` by ${tech.reviewedBy.fullName}` : ""}${
+            tech.verification.verifiedAt ? ` on ${formatDateTime(tech.verification.verifiedAt)}` : ""
+          }. ${vouchedNames.length} of ${MIN_REFERENCES} references vouched.`
+        : "Approved before identity checks were recorded."
       : undefined;
 
   const availability = summarizeAvailability(tech.weeklyAvailability);
@@ -158,6 +170,19 @@ export default async function TechnicianReviewPage({
             ) : (
               <p className="mt-3 text-muted">This technician has not uploaded any documents.</p>
             )}
+          </section>
+
+          <section aria-labelledby="references-title" className="border-t border-line pt-6">
+            <h2 id="references-title" className="text-xl font-semibold text-ink">
+              References
+            </h2>
+
+            <ReferencesSection
+              technicianId={tech._id}
+              references={references}
+              canRecord={isAdmin && reviewing}
+              approvedEarly={tech.approvalStatus === "approved" && references.length === 0}
+            />
           </section>
 
           <section aria-labelledby="application-title" className="border-t border-line pt-6">
@@ -217,8 +242,11 @@ export default async function TechnicianReviewPage({
             name={tech.user.fullName}
             status={tech.approvalStatus}
             reason={reason}
+            reasonCodes={tech.rejectionReasons}
             reviewedLine={reviewedLine}
+            checkedLine={checkedLine}
             hasId={hasId}
+            vouchedNames={vouchedNames}
             canDecide={isAdmin}
           />
         </aside>

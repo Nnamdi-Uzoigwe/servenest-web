@@ -12,6 +12,7 @@ import { messageFor } from "@/lib/api-errors";
 import { timeAgo } from "@/lib/format";
 import { requireUser } from "@/lib/session";
 import { getTechnicianStats, listTechnicians } from "@/lib/technicians";
+import { ChecksCell } from "@/components/technicians/ChecksCell";
 import type {
   TechnicianApprovalStatus,
   TechnicianList,
@@ -58,7 +59,6 @@ function pick(value: string | string[] | undefined) {
 }
 
 function Row({ item }: { item: TechnicianListItem }) {
-  const hasId = item.documents.some((doc) => doc.type === "id_card");
   const area = item.workingLocations[0];
   const moreAreas = item.workingLocations.length - 1;
 
@@ -86,14 +86,7 @@ function Row({ item }: { item: TechnicianListItem }) {
         </p>
 
         <div className="mt-3 flex flex-wrap items-center gap-2 md:mt-0 md:contents">
-          <span
-            className={clsx(
-              "rounded-full px-2.5 py-1 text-xs font-medium",
-              hasId ? "bg-success-soft text-success" : "bg-warning-soft text-warning"
-            )}
-          >
-            {hasId ? "ID uploaded" : "No ID"}
-          </span>
+          <ChecksCell item={item} />
           <span className="hidden text-sm text-muted md:block">{timeAgo(item.createdAt)}</span>
           <StatusChip status={item.approvalStatus} />
         </div>
@@ -239,7 +232,7 @@ export default async function TechniciansPage({
                   <span>Technician</span>
                   <span>Services</span>
                   <span>Areas</span>
-                  <span>Documents</span>
+                  <span>Checks</span>
                   <span>Applied</span>
                   <span>Status</span>
                 </div>

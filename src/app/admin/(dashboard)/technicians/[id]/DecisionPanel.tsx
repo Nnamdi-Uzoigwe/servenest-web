@@ -1,25 +1,26 @@
 "use client";
 
 import { useActionState, useCallback, useEffect, useState } from "react";
-import { LoaderCircle } from "lucide-react";
-import { Button, type ButtonVariant } from "@/components/ui/Button";
-import { Dialog } from "@/components/ui/Dialog";
-import { Notice } from "@/components/ui/Notice";
-import { StatusChip } from "@/components/ui/StatusChip";
-import { Textarea } from "@/components/ui/Textarea";
+import { Circle, CircleCheck, LoaderCircle } from "lucide-react";
 import {
   decideAction,
   type Decision,
   type DecisionState,
 } from "@/app/admin/(dashboard)/technicians/actions";
-import type { TechnicianApprovalStatus } from "@/lib/types";
+import { Button, type ButtonVariant } from "@/components/ui/Button";
+import { CheckboxField } from "@/components/ui/CheckboxField";
+import { Dialog } from "@/components/ui/Dialog";
+import { Notice } from "@/components/ui/Notice";
+import { StatusChip } from "@/components/ui/StatusChip";
+import { Textarea } from "@/components/ui/Textarea";
+import { MIN_REFERENCES, REJECTION_REASONS, describeRejection } from "@/lib/trust";
+import type { RejectionCode, TechnicianApprovalStatus } from "@/lib/types";
 
 interface Copy {
   button: string;
   variant: ButtonVariant;
   title: (name: string) => string;
   body: string;
-  reasonLabel?: string;
 }
 
 const COPY: Record<Decision, Copy> = {
@@ -33,15 +34,13 @@ const COPY: Record<Decision, Copy> = {
     button: "Reject application",
     variant: "danger",
     title: () => "Reject this application?",
-    body: "The technician will see your reason in the app and can fix their details and resubmit.",
-    reasonLabel: "Reason (shown to the technician)",
+    body: "Tick everything that is wrong. The technician sees it in the app and can fix it and resubmit.",
   },
   suspend: {
     button: "Suspend technician",
     variant: "danger",
     title: (name) => `Suspend ${name}?`,
     body: "They are signed out everywhere and cannot sign in or take jobs until you reactivate them.",
-    reasonLabel: "Reason (shown to the technician)",
   },
   reactivate: {
     button: "Reactivate technician",
@@ -61,7 +60,7 @@ const AVAILABLE: Record<TechnicianApprovalStatus, Decision[]> = {
 const STATE_TEXT: Record<TechnicianApprovalStatus, string> = {
   pending: "This application is waiting for a decision.",
   approved: "This technician is approved and can take jobs.",
-  rejected: "This application was rejected.",
+  rejected: "This application was rejected. It can still be approved if it is fixed.",
   suspended: "This technician is suspended and cannot sign in or take jobs.",
 };
 
@@ -70,27 +69,43 @@ interface DecisionPanelProps {
   name: string;
   status: TechnicianApprovalStatus;
   reason?: string;
+  reasonCodes?: RejectionCode[];
   reviewedLine?: string;
+  // What was checked, for approved technicians
+  checkedLine?: string;
   hasId: boolean;
+  vouchedNames: string[];
   canDecide: boolean;
 }
 
-interface DecisionFormProps {
+interface FormProps {
   decision: Decision;
   id: string;
   name: string;
-  hasId: boolean;
+  vouchedNames: string[];
   onCancel: () => void;
   onDone: (message: string) => void;
 }
 
-function DecisionForm({ decision, id, name, hasId, onCancel, onDone }: DecisionFormProps) {
+function DecisionForm({ decision, id, name, vouchedNames, onCancel, onDone }: FormProps) {
   const copy = COPY[decision];
   const [state, action, pending] = useActionState<DecisionState, FormData>(decideAction, {});
+
+  const [confirmed, setConfirmed] = useState(false);
+  const [selected, setSelected] = useState<RejectionCode[]>([]);
+  const [note, setNote] = useState("");
 
   useEffect(() => {
     if (state.success) onDone(state.success);
   }, [state.success, onDone]);
+
+  const toggle = (code: RejectionCode) =>
+    setSelected((list) => (list.includes(code) ? list.filter((c) => c !== code) : [...list, code]));
+
+  const blocked =
+    (decision === "approve" && !confirmed) || (decision === "reject" && selected.length === 0);
+
+  const preview = describeRejection(selected, note);
 
   return (
     <form action={action} className="p-6">
@@ -100,17 +115,77 @@ function DecisionForm({ decision, id, name, hasId, onCancel, onDone }: DecisionF
       <h2 className="text-xl font-bold text-ink">{copy.title(name)}</h2>
       <p className="mt-2 text-muted">{copy.body}</p>
 
-      {decision === "approve" && !hasId ? (
-        <div className="mt-4">
-          <Notice tone="warning">This technician has not uploaded a government ID.</Notice>
-        </div>
+      {decision === "approve" ? (
+        <>
+          <div className="mt-4 rounded-control bg-paper p-4 text-sm">
+            <p className="font-medium text-ink">Checked so far</p>
+            <ul className="mt-2 space-y-1 text-body">
+              <li>Government ID uploaded. Open it on the page to look at it.</li>
+              <li>
+                {vouchedNames.length} references vouched: {vouchedNames.join(", ")}
+              </li>
+            </ul>
+          </div>
+
+          <div className="mt-4">
+            <CheckboxField
+              name="idReviewed"
+              label="I checked the government ID"
+              hint="The name and photo match this application, and the document looks genuine."
+              checked={confirmed}
+              onChange={(e) => setConfirmed(e.target.checked)}
+            />
+          </div>
+        </>
       ) : null}
 
-      {copy.reasonLabel ? (
+      {decision === "reject" ? (
+        <>
+          <fieldset className="mt-4">
+            <legend className="mb-2 text-sm font-medium text-body">What is wrong</legend>
+            <div className="space-y-3">
+              {REJECTION_REASONS.map((r) => (
+                <CheckboxField
+                  key={r.code}
+                  name="reasons"
+                  value={r.code}
+                  label={r.label}
+                  checked={selected.includes(r.code)}
+                  onChange={() => toggle(r.code)}
+                />
+              ))}
+            </div>
+            {state.reasonsError ? (
+              <p className="mt-2 text-sm text-danger">{state.reasonsError}</p>
+            ) : null}
+          </fieldset>
+
+          <div className="mt-4">
+            <Textarea
+              name="note"
+              label={selected.includes("other") ? "Note (required)" : "Note (optional)"}
+              rows={3}
+              maxLength={500}
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+              error={state.reasonError}
+            />
+          </div>
+
+          {preview ? (
+            <div className="mt-4 rounded-control bg-paper p-4 text-sm">
+              <p className="text-xs text-muted">What the technician will read</p>
+              <p className="mt-1 text-body">{preview}</p>
+            </div>
+          ) : null}
+        </>
+      ) : null}
+
+      {decision === "suspend" ? (
         <div className="mt-4">
           <Textarea
             name="reason"
-            label={copy.reasonLabel}
+            label="Reason (shown to the technician)"
             rows={4}
             maxLength={500}
             required
@@ -130,7 +205,7 @@ function DecisionForm({ decision, id, name, hasId, onCancel, onDone }: DecisionF
         <Button variant="ghost" onClick={onCancel} disabled={pending}>
           Cancel
         </Button>
-        <Button type="submit" variant={copy.variant} disabled={pending}>
+        <Button type="submit" variant={copy.variant} disabled={pending || blocked}>
           {pending ? <LoaderCircle className="size-4 animate-spin" aria-hidden /> : null}
           {copy.button}
         </Button>
@@ -139,13 +214,30 @@ function DecisionForm({ decision, id, name, hasId, onCancel, onDone }: DecisionF
   );
 }
 
+function Check({ done, children }: { done: boolean; children: React.ReactNode }) {
+  const Icon = done ? CircleCheck : Circle;
+
+  return (
+    <li className="flex items-start gap-2.5 text-sm">
+      <Icon
+        className={done ? "mt-0.5 size-4 shrink-0 text-success" : "mt-0.5 size-4 shrink-0 text-subtle"}
+        aria-hidden
+      />
+      <span className={done ? "text-body" : "text-muted"}>{children}</span>
+    </li>
+  );
+}
+
 export function DecisionPanel({
   id,
   name,
   status,
   reason,
+  reasonCodes,
   reviewedLine,
+  checkedLine,
   hasId,
+  vouchedNames,
   canDecide,
 }: DecisionPanelProps) {
   const [open, setOpen] = useState<Decision | null>(null);
@@ -156,11 +248,12 @@ export function DecisionPanel({
     setNotice(message);
   }, []);
 
+  const vouched = vouchedNames.length;
+  const ready = hasId && vouched >= MIN_REFERENCES;
+  const reviewing = status === "pending" || status === "rejected";
+
   return (
-    <section
-      aria-labelledby="decision-title"
-      className="rounded-sheet border border-line bg-paper p-6"
-    >
+    <section aria-labelledby="decision-title" className="rounded-sheet border border-line bg-paper p-6">
       <h2 id="decision-title" className="text-lg font-semibold text-ink">
         Decision
       </h2>
@@ -170,9 +263,39 @@ export function DecisionPanel({
       </div>
       <p className="mt-3 text-sm text-muted">{STATE_TEXT[status]}</p>
 
+      {reviewing ? (
+        <div className="mt-5">
+          <p className="text-sm font-medium text-ink">Before approving</p>
+          <ul className="mt-2 space-y-2">
+            <Check done={hasId}>
+              {hasId ? "Government ID uploaded" : "Government ID not uploaded yet"}
+            </Check>
+            <Check done={vouched >= MIN_REFERENCES}>
+              References vouched: {vouched} of {MIN_REFERENCES}
+            </Check>
+          </ul>
+        </div>
+      ) : null}
+
+      {status === "approved" && checkedLine ? (
+        <div className="mt-5 rounded-control bg-white p-4">
+          <p className="text-xs text-muted">What was checked</p>
+          <p className="mt-1 text-sm text-body">{checkedLine}</p>
+        </div>
+      ) : null}
+
       {reason ? (
         <blockquote className="mt-4 border-l-2 border-champagne-deep pl-3">
           <p className="text-xs text-muted">Reason given</p>
+          {reasonCodes && reasonCodes.filter((c) => c !== "other").length > 0 ? (
+            <ul className="mt-1 list-disc space-y-0.5 pl-4 text-sm text-body">
+              {REJECTION_REASONS.filter((r) => r.code !== "other" && reasonCodes.includes(r.code)).map(
+                (r) => (
+                  <li key={r.code}>{r.label}</li>
+                )
+              )}
+            </ul>
+          ) : null}
           <p className="mt-1 text-sm text-body">{reason}</p>
         </blockquote>
       ) : null}
@@ -192,6 +315,7 @@ export function DecisionPanel({
               key={decision}
               variant={COPY[decision].variant}
               className="w-full"
+              disabled={decision === "approve" && !ready}
               onClick={() => {
                 setNotice("");
                 setOpen(decision);
@@ -200,6 +324,13 @@ export function DecisionPanel({
               {COPY[decision].button}
             </Button>
           ))}
+
+          {reviewing && !ready ? (
+            <p className="text-xs text-muted">
+              Approval unlocks when a government ID is uploaded and {MIN_REFERENCES} references have been
+              called and vouched.
+            </p>
+          ) : null}
         </div>
       ) : (
         <div className="mt-6">
@@ -220,7 +351,7 @@ export function DecisionPanel({
             decision={open}
             id={id}
             name={name}
-            hasId={hasId}
+            vouchedNames={vouchedNames}
             onCancel={() => setOpen(null)}
             onDone={handleDone}
           />
