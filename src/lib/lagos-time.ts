@@ -44,3 +44,13 @@ export const WINDOWS: { value: "morning" | "afternoon" | "evening"; label: strin
 ];
 
 export const windowLabel = (value: string) => WINDOWS.find((w) => w.value === value)?.label ?? value;
+
+// A label for jobs that are urgent, and nothing for the rest
+export function relativeDay(date: string): "Overdue" | "Today" | "Tomorrow" | null {
+  const today = lagosToday();
+
+  if (date < today) return "Overdue";
+  if (date === today) return "Today";
+  if (date === addDays(today, 1)) return "Tomorrow";
+  return null;
+}

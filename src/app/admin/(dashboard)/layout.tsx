@@ -14,11 +14,12 @@ export default async function DashboardLayout({ children }: { children: React.Re
       .then((stats) => stats.pending)
       .catch(() => 0),
     getBookingStats()
-      .then((stats) => stats.pending_review)
-      .catch(() => 0),
+      .then((stats) => ({ review: stats.pending_review, dispatch: stats.confirmed }))
+      .catch(() => ({ review: 0, dispatch: 0 })),
   ]);
 
-  const badges = { technicians, bookings };
+  // A confirmed booking is one that is paid for and waiting for a technician
+  const badges = { technicians, bookings: bookings.review, dispatch: bookings.dispatch };
 
   return (
     <div className="min-h-dvh bg-white lg:pl-64">

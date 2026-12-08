@@ -244,6 +244,8 @@ export interface AdminBookingListItem {
   preferredDate: string;
   preferredWindow: BookingWindow;
   status: BookingStatus;
+  technician?: BookingTechnician | null;
+  jobStage?: JobStage;
   createdAt: string;
   updatedAt: string;
 }
@@ -258,6 +260,9 @@ export interface BookingHistoryEvent {
 
 export interface AdminBookingDetail extends AdminBookingListItem {
   statusHistory: BookingHistoryEvent[];
+  assignmentHistory?: AssignmentEvent[];
+  manualConfirmation?: { reason: string; at: string };
+  assignedAt?: string;
   rejectionReason?: string;
   cancellation?: { by: "customer" | "admin"; reason?: string; at: string };
 }
@@ -346,4 +351,82 @@ export interface TechnicianReference {
 export interface TechnicianVerification {
   idReviewed?: boolean;
   verifiedAt?: string;
+}
+
+export type JobStage =
+  | "assigned"
+  | "accepted"
+  | "on_the_way"
+  | "arrived"
+  | "in_progress"
+  | "completed";
+
+export interface BookingTechnician {
+  _id: string;
+  user: {
+    _id: string;
+    fullName: string;
+    email?: string;
+    phone?: string;
+    avatar?: { url: string; publicId: string };
+  } | null;
+  ratingAverage?: number;
+  completedJobsCount?: number;
+  yearsOfExperience?: number;
+}
+
+export interface AssignmentTechnicianRef {
+  _id: string;
+  user?: { fullName: string } | null;
+}
+
+// Staff only. Customers never receive this.
+export interface AssignmentEvent {
+  type: "assigned" | "reassigned" | "unassigned" | "declined";
+  technician?: AssignmentTechnicianRef | null;
+  previousTechnician?: AssignmentTechnicianRef | null;
+  by?: { _id: string; fullName: string; role: string } | null;
+  byRole?: string;
+  at: string;
+  // Why it was moved, removed or declined
+  note?: string;
+  // Why someone outside the job's service, area or hours was chosen anyway
+  override?: string;
+}
+
+export type FitArea = "city" | "state" | "none";
+// "unknown" means the technician has set no working hours at all
+export type FitHours = "full" | "partial" | "none" | "unknown";
+
+export interface Candidate {
+  technicianId: string;
+  name: string;
+  phone?: string;
+  avatarUrl?: string;
+  yearsOfExperience: number;
+  specializations: string[];
+  ratingAverage: number;
+  completedJobsCount: number;
+  fit: { service: boolean; area: FitArea; hours: FitHours };
+  warnings: string[];
+  notes: string[];
+  // Set when the technician already holds that date and window
+  conflict: { reference: string } | null;
+  day: Record<BookingWindow, boolean>;
+  jobsThisWeek: number;
+  isCurrent: boolean;
+  level: "good" | "check" | "busy";
+}
+
+export interface CandidatesResponse {
+  booking: {
+    reference: string;
+    status: BookingStatus;
+    date: string;
+    window: BookingWindow;
+    category: string;
+    state: string;
+    city: string;
+  };
+  candidates: Candidate[];
 }

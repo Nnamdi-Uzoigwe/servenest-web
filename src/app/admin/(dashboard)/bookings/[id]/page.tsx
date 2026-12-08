@@ -6,6 +6,7 @@ import type { ReactNode } from "react";
 import { BookingActions } from "@/app/admin/(dashboard)/bookings/[id]/BookingActions";
 import { BookingHistory } from "@/app/admin/(dashboard)/bookings/[id]/BookingHistory";
 import type { QuotePrefill } from "@/app/admin/(dashboard)/bookings/[id]/QuoteBuilder";
+import { ConfirmManuallyPanel } from "@/app/admin/(dashboard)/bookings/[id]/ConfirmManuallyPanel";
 import { QuotesSection } from "@/app/admin/(dashboard)/bookings/[id]/QuotesSection";
 import {
   DocumentGallery,
@@ -48,7 +49,7 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
 }
 
 export default async function BookingPage({ params }: { params: Promise<{ id: string }> }) {
-  await requireUser();
+  const user = await requireUser();
   const { id } = await params;
 
   const result = await load(id);
@@ -188,6 +189,58 @@ export default async function BookingPage({ params }: { params: Promise<{ id: st
             </dl>
           </section>
 
+                    <section aria-labelledby="technician-title" className="border-t border-line pt-6">
+            <h2 id="technician-title" className="text-xl font-semibold text-ink">
+              Technician
+            </h2>
+
+            {booking.technician?.user ? (
+              <div className="mt-4">
+                <div className="flex items-center gap-4">
+                  <UserAvatar
+                    name={booking.technician.user.fullName}
+                    url={booking.technician.user.avatar?.url}
+                    size={56}
+                  />
+                  <div>
+                    <p className="font-semibold text-ink">{booking.technician.user.fullName}</p>
+                    {booking.technician.user.phone ? (
+                      <a
+                        href={`tel:${booking.technician.user.phone}`}
+                        className="text-sm text-ink underline underline-offset-4"
+                      >
+                        {booking.technician.user.phone}
+                      </a>
+                    ) : null}
+                    {booking.assignedAt ? (
+                      <p className="text-sm text-subtle">
+                        Assigned {formatDateTime(booking.assignedAt)}
+                      </p>
+                    ) : null}
+                  </div>
+                </div>
+                <Link
+                  href={`/admin/dispatch?tab=assigned&booking=${booking.reference}`}
+                  className="mt-4 inline-block text-sm font-semibold text-ink underline underline-offset-4"
+                >
+                  Change or remove in Dispatch
+                </Link>
+              </div>
+            ) : booking.status === "confirmed" ? (
+              <div className="mt-4 space-y-3">
+                <Notice tone="info">This booking is confirmed and waiting for a technician.</Notice>
+                <Link
+                  href={`/admin/dispatch?tab=queue&booking=${booking.reference}`}
+                  className="inline-block text-sm font-semibold text-ink underline underline-offset-4"
+                >
+                  Assign a technician in Dispatch
+                </Link>
+              </div>
+            ) : (
+              <p className="mt-3 text-muted">No technician is assigned yet.</p>
+            )}
+          </section>
+          
           <section aria-labelledby="quotes-title" className="border-t border-line pt-6">
             <h2 id="quotes-title" className="text-xl font-semibold text-ink">
               Quotes
@@ -230,7 +283,7 @@ export default async function BookingPage({ params }: { params: Promise<{ id: st
           </section>
         </div>
 
-        <aside className="lg:sticky lg:top-24 lg:self-start">
+                <aside className="space-y-6 lg:sticky lg:top-24 lg:self-start">
           <BookingActions
             reference={booking.reference}
             status={booking.status}
@@ -243,6 +296,10 @@ export default async function BookingPage({ params }: { params: Promise<{ id: st
             quotePrefill={quotePrefill}
             quoteBasedOnVersion={latest?.version}
           />
+
+          {booking.status === "awaiting_payment" ? (
+            <ConfirmManuallyPanel reference={booking.reference} canConfirm={user.role === "admin"} />
+          ) : null}
         </aside>
       </div>
     </div>
