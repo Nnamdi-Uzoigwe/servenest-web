@@ -283,7 +283,7 @@ export default async function BookingPage({ params }: { params: Promise<{ id: st
           </section>
         </div>
 
-                <aside className="space-y-6 lg:sticky lg:top-24 lg:self-start">
+        <aside className="space-y-6 lg:sticky lg:top-24 lg:self-start">
           <BookingActions
             reference={booking.reference}
             status={booking.status}
