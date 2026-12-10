@@ -195,6 +195,7 @@ export function CandidateList({ reference, data, mode }: CandidateListProps) {
 
               <div className="mt-3">
                 <FitChips
+                  acceptingJobs={c.acceptingJobs}
                   fit={c.fit}
                   category={booking.category}
                   city={booking.city}

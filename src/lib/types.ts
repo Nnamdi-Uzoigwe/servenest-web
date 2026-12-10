@@ -414,6 +414,7 @@ export interface Candidate {
   conflict: { reference: string } | null;
   day: Record<BookingWindow, boolean>;
   jobsThisWeek: number;
+  acceptingJobs: boolean;
   isCurrent: boolean;
   level: "good" | "check" | "busy";
 }

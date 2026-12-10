@@ -34,10 +34,13 @@ interface FitChipsProps {
   category: string;
   city: string;
   state: string;
+  // False when the technician has switched off new jobs in their app
+  acceptingJobs?: boolean;
 }
 
-// Three signals in words, so nobody has to read a colour: the service, the area and the hours
-export function FitChips({ fit, category, city, state }: FitChipsProps) {
+// The signals in words, so nobody has to read a colour: the service, the area, the hours,
+// and whether the technician is taking new jobs at all
+export function FitChips({ fit, category, city, state, acceptingJobs = true }: FitChipsProps) {
   const area: [Tone, string] =
     fit.area === "city"
       ? ["good", `Works in ${city}`]
@@ -62,6 +65,7 @@ export function FitChips({ fit, category, city, state }: FitChipsProps) {
       />
       <Chip tone={area[0]} text={area[1]} />
       <Chip tone={hours[0]} text={hours[1]} />
+      {!acceptingJobs ? <Chip tone="bad" text="Switched off new jobs" /> : null}
     </ul>
   );
 }
