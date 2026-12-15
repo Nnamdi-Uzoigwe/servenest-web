@@ -21,6 +21,8 @@ export interface BookingQuery {
   from?: string;
   to?: string;
   sort?: "newest" | "oldest" | "scheduled";
+  // Only bookings with a flagged problem that is still open
+  issue?: "1";
   page?: number;
   limit?: number;
 }

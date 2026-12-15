@@ -39,6 +39,7 @@ type Sort = "newest" | "oldest" | "scheduled";
 
 interface LinkParams {
   status?: BookingStatus;
+  issue?: boolean;
   q?: string;
   category?: string;
   state?: string;
@@ -59,6 +60,7 @@ function href(p: LinkParams) {
   if (p.from) sp.set("from", p.from);
   if (p.to) sp.set("to", p.to);
   if (p.sort) sp.set("sort", p.sort);
+  if (p.issue) sp.set("issue", "1");
   if (p.page && p.page > 1) sp.set("page", String(p.page));
   const qs = sp.toString();
   return `/admin/bookings${qs ? `?${qs}` : ""}`;
@@ -97,8 +99,13 @@ function Row({ item }: { item: AdminBookingListItem }) {
           </p>
         </div>
 
-        <div className="mt-3 md:mt-0">
+        <div className="mt-3 flex flex-col items-start gap-1.5 md:mt-0">
           <BookingStatusChip status={item.status} />
+          {item.jobIssueOpen ? (
+            <span className="rounded-full bg-warning-soft px-2.5 py-1 text-xs font-medium text-warning">
+              Issue flagged
+            </span>
+          ) : null}
         </div>
 
         <p className="mt-2 text-xs text-subtle md:mt-0 md:text-sm md:text-muted">
@@ -129,6 +136,7 @@ export default async function BookingsPage({
   const from = rawFrom && DATE.test(rawFrom) ? rawFrom : undefined;
   const to = rawTo && DATE.test(rawTo) ? rawTo : undefined;
   const page = Math.max(1, Math.floor(Number(pick(sp.page))) || 1);
+  const issue = pick(sp.issue) === "1";
 
   const requested = pick(sp.sort);
   const explicitSort: Sort | undefined =
@@ -146,14 +154,27 @@ export default async function BookingsPage({
   try {
     [stats, list, categories] = await Promise.all([
       getBookingStats(),
-      listAdminBookings({ status, q, category, state, city, from, to, sort, page, limit: PAGE_SIZE }),
+      listAdminBookings({
+        status,
+        q,
+        category,
+        state,
+        city,
+        from,
+        to,
+        sort,
+        page,
+        limit: PAGE_SIZE,
+        ...(issue ? { issue: "1" as const } : {}),
+      }),
       listAdminCategories(),
     ]);
   } catch (err) {
     error = messageFor(err);
   }
 
-  const filters = { q, category, state, city, from, to };
+  const filters = { q, category, state, city, from, to, issue };
+  const openIssues = (stats as (BookingStats & { openIssues?: number }) | null)?.openIssues ?? 0;
 
   // The page number was past the end, for example after a status change emptied the last page
   if (list && list.items.length === 0 && page > 1) {
@@ -164,7 +185,7 @@ export default async function BookingsPage({
   const pages = list?.pagination.pages ?? 1;
   const from_ = total === 0 ? 0 : (page - 1) * PAGE_SIZE + 1;
   const to_ = Math.min(page * PAGE_SIZE, total);
-  const filtered = !!(q || category || state || city || from || to);
+  const filtered = !!(q || category || state || city || from || to || issue);
 
   const tabs: { key: BookingStatus | "all"; label: string }[] = [
     { key: "all", label: "All" },
@@ -182,6 +203,28 @@ export default async function BookingsPage({
       <PageHeader title="Bookings" description="Review requests and follow every job." />
 
       {error ? <Notice>{error}</Notice> : null}
+
+      {issue ? (
+        <Notice tone="info">
+          Showing only jobs with a problem the technician flagged.{" "}
+          <Link
+            href={href({ status, q, category, state, city, from, to, sort: explicitSort })}
+            className="font-semibold underline underline-offset-4"
+          >
+            Show all bookings
+          </Link>
+        </Notice>
+      ) : openIssues > 0 ? (
+        <Notice tone="warning">
+          {openIssues} {openIssues === 1 ? "job has" : "jobs have"} a problem the technician flagged.{" "}
+          <Link
+            href={href({ issue: true })}
+            className="font-semibold underline underline-offset-4"
+          >
+            Review {openIssues === 1 ? "it" : "them"}
+          </Link>
+        </Notice>
+      ) : null}
 
       {stats && list ? (
         <>

@@ -8,6 +8,7 @@ import { BookingHistory } from "@/app/admin/(dashboard)/bookings/[id]/BookingHis
 import type { QuotePrefill } from "@/app/admin/(dashboard)/bookings/[id]/QuoteBuilder";
 import { ConfirmManuallyPanel } from "@/app/admin/(dashboard)/bookings/[id]/ConfirmManuallyPanel";
 import { QuotesSection } from "@/app/admin/(dashboard)/bookings/[id]/QuotesSection";
+import { JobSection } from "@/app/admin/(dashboard)/bookings/[id]/JobSection";
 import {
   DocumentGallery,
   type GalleryDocument,
@@ -241,6 +242,10 @@ export default async function BookingPage({ params }: { params: Promise<{ id: st
             )}
           </section>
           
+          {booking.job ? (
+            <JobSection reference={booking.reference} job={booking.job} assignedAt={booking.assignedAt} />
+          ) : null}
+
           <section aria-labelledby="quotes-title" className="border-t border-line pt-6">
             <h2 id="quotes-title" className="text-xl font-semibold text-ink">
               Quotes

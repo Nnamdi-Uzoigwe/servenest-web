@@ -3,12 +3,13 @@ import { MobileNav } from "@/components/shell/MobileNav";
 import { NavLinks } from "@/components/shell/NavLinks";
 import { Wordmark } from "@/components/shell/Wordmark";
 import { getBookingStats } from "@/lib/bookings";
+import { listPayments } from "@/lib/payments";
 import { requireUser } from "@/lib/session";
 import { getTechnicianStats } from "@/lib/technicians";
 
 export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
   // The badges are a nice to have, so a failed request just hides them
-  const [user, technicians, bookings] = await Promise.all([
+  const [user, technicians, bookings, payments] = await Promise.all([
     requireUser(),
     getTechnicianStats()
       .then((stats) => stats.pending)
@@ -16,10 +17,18 @@ export default async function DashboardLayout({ children }: { children: React.Re
     getBookingStats()
       .then((stats) => ({ review: stats.pending_review, dispatch: stats.confirmed }))
       .catch(() => ({ review: 0, dispatch: 0 })),
+    // Payments that need a person: a refund is due, or something did not match
+    listPayments({ flagged: true, limit: 1 })
+      .then((list) => list.pagination.total)
+      .catch(() => 0),
   ]);
 
-  // A confirmed booking is one that is paid for and waiting for a technician
-  const badges = { technicians, bookings: bookings.review, dispatch: bookings.dispatch };
+  const badges = {
+    technicians,
+    bookings: bookings.review,
+    dispatch: bookings.dispatch,
+    payments,
+  };
 
   return (
     <div className="min-h-dvh bg-white lg:pl-64">

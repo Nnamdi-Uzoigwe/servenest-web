@@ -246,6 +246,7 @@ export interface AdminBookingListItem {
   status: BookingStatus;
   technician?: BookingTechnician | null;
   jobStage?: JobStage;
+  jobIssueOpen?: boolean;
   createdAt: string;
   updatedAt: string;
 }
@@ -265,6 +266,8 @@ export interface AdminBookingDetail extends AdminBookingListItem {
   assignedAt?: string;
   rejectionReason?: string;
   cancellation?: { by: "customer" | "admin"; reason?: string; at: string };
+  job?: BookingJob;
+  jobIssueOpen?: boolean;
 }
 
 export interface AdminBookingList {
@@ -430,4 +433,105 @@ export interface CandidatesResponse {
     city: string;
   };
   candidates: Candidate[];
+}
+
+export interface BookingJobPhoto {
+  _id: string;
+  kind: "before" | "after";
+  url: string;
+  publicId: string;
+  at: string;
+}
+
+export interface BookingJobNote {
+  _id: string;
+  text: string;
+  at: string;
+}
+
+export interface BookingJobIssue {
+  _id: string;
+  note: string;
+  photo?: { url: string; publicId: string };
+  at: string;
+  resolvedAt?: string;
+  resolvedBy?: { _id: string; fullName: string } | null;
+  // Internal. The technician never sees it.
+  resolution?: string;
+}
+
+// What the technician recorded while doing the job
+export interface BookingJob {
+  acceptedAt?: string;
+  onTheWayAt?: string;
+  arrivedAt?: string;
+  startedAt?: string;
+  completedAt?: string;
+  summary?: string;
+  photos: BookingJobPhoto[];
+  notes: BookingJobNote[];
+  issues: BookingJobIssue[];
+}
+
+export type PaymentStatus = "pending" | "paid" | "failed" | "abandoned";
+
+export type RefundStatus =
+  | "requested"
+  | "unconfirmed"
+  | "pending"
+  | "processing"
+  | "needs_attention"
+  | "processed"
+  | "failed";
+
+export interface PaymentEvent {
+  type: string;
+  at: string;
+  note?: string;
+}
+
+export interface PaymentRefund {
+  _id: string;
+  amount: number;
+  method: "paystack" | "offline";
+  kind: "cancellation" | "staff";
+  status: RefundStatus;
+  // Internal, never shown to the customer
+  reason: string;
+  initiatedBy?: { _id: string; fullName: string } | null;
+  paystack?: { refundId?: number; expectedAt?: string };
+  events: PaymentEvent[];
+  createdAt: string;
+}
+
+export interface PaymentItem {
+  _id: string;
+  reference: string;
+  bookingReference: string;
+  customer: { _id: string; fullName: string; email: string } | null;
+  // Whole kobo
+  amount: number;
+  currency: string;
+  status: PaymentStatus;
+  method: "paystack" | "offline";
+  channel?: string;
+  paidAt?: string;
+  // The share ServeNest keeps, recorded when the payment was made
+  commissionPercent: number;
+  needsRefund?: boolean;
+  flag?: string;
+  refundedAmount: number;
+  paystack?: { transactionId?: number; gatewayResponse?: string; fees?: number };
+  offline?: { reason: string; by?: { _id: string; fullName: string } | null };
+  events: PaymentEvent[];
+  createdAt: string;
+}
+
+export interface PaymentDetail extends PaymentItem {
+  refunds: PaymentRefund[];
+}
+
+export interface PaymentList {
+  items: PaymentItem[];
+  pagination: { page: number; limit: number; total: number; pages: number };
 }

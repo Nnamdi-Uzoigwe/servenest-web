@@ -34,10 +34,11 @@ function ConfirmForm({
     <form action={action} className="p-6">
       <input type="hidden" name="ref" value={reference} />
 
-      <h2 className="text-xl font-bold text-ink">Confirm without online payment?</h2>
+      <h2 className="text-xl font-bold text-ink">Record an offline payment?</h2>
       <p className="mt-2 text-muted">
-        Only do this after you have seen the payment, for example a transfer receipt or cash received.
-        The booking moves to Confirmed and appears in Dispatch.
+        Only do this after you have seen the money, for example a transfer receipt or cash received. A
+        payment is recorded for the full quote, and the booking moves to Confirmed and appears in
+        Dispatch.
       </p>
 
       <div className="mt-4">
@@ -66,14 +67,14 @@ function ConfirmForm({
         </Button>
         <Button type="submit" disabled={pending}>
           {pending ? <LoaderCircle className="size-4 animate-spin" aria-hidden /> : null}
-          Confirm booking
+          Record payment
         </Button>
       </div>
     </form>
   );
 }
 
-// Shown while a booking waits for payment. Online payment arrives in a later step.
+// Shown while a booking waits for payment. The customer can pay online in the app, or staff record a payment made another way.
 export function ConfirmManuallyPanel({
   reference,
   canConfirm,
@@ -85,29 +86,26 @@ export function ConfirmManuallyPanel({
   const close = useCallback(() => setOpen(false), []);
 
   return (
-    <section
-      aria-labelledby="payment-title"
-      className="rounded-sheet border border-line bg-white p-6"
-    >
+    <section aria-labelledby="payment-title" className="rounded-sheet border border-line bg-white p-6">
       <h2 id="payment-title" className="text-lg font-semibold text-ink">
-        Payment
+        Waiting for payment
       </h2>
       <p className="mt-2 text-sm text-muted">
-        Online payment is not built yet. If the customer paid another way, an administrator can confirm
-        the booking so it can be assigned to a technician.
+        The customer can pay online in the app. If they paid another way, an administrator can record
+        it here so the booking can be assigned.
       </p>
 
       {canConfirm ? (
         <Button className="mt-4 w-full" variant="outline" onClick={() => setOpen(true)}>
-          Confirm manually
+          Record offline payment
         </Button>
       ) : (
         <div className="mt-4">
-          <Notice tone="info">Only administrators can confirm a booking without online payment.</Notice>
+          <Notice tone="info">Only administrators can record an offline payment.</Notice>
         </div>
       )}
 
-      <Dialog open={open} onClose={close} label="Confirm without online payment">
+      <Dialog open={open} onClose={close} label="Record an offline payment">
         {open ? <ConfirmForm reference={reference} onCancel={close} onDone={close} /> : null}
       </Dialog>
     </section>

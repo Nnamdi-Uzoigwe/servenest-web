@@ -115,6 +115,9 @@ function QueueRow({
         {item.technician?.user ? (
           <p className="mt-1 truncate text-sm font-medium text-ink">With {item.technician.user.fullName}</p>
         ) : null}
+        {item.jobIssueOpen ? (
+          <p className="mt-1 text-sm font-medium text-warning">Problem flagged</p>
+        ) : null}
       </Link>
     </li>
   );
