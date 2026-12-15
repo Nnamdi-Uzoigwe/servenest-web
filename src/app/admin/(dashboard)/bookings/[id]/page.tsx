@@ -9,6 +9,7 @@ import type { QuotePrefill } from "@/app/admin/(dashboard)/bookings/[id]/QuoteBu
 import { ConfirmManuallyPanel } from "@/app/admin/(dashboard)/bookings/[id]/ConfirmManuallyPanel";
 import { QuotesSection } from "@/app/admin/(dashboard)/bookings/[id]/QuotesSection";
 import { JobSection } from "@/app/admin/(dashboard)/bookings/[id]/JobSection";
+import { PaymentsSection } from "@/app/admin/(dashboard)/bookings/[id]/PaymentsSection";
 import {
   DocumentGallery,
   type GalleryDocument,
@@ -305,6 +306,8 @@ export default async function BookingPage({ params }: { params: Promise<{ id: st
           {booking.status === "awaiting_payment" ? (
             <ConfirmManuallyPanel reference={booking.reference} canConfirm={user.role === "admin"} />
           ) : null}
+
+          <PaymentsSection reference={booking.reference} />
         </aside>
       </div>
     </div>
